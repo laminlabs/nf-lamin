@@ -440,6 +440,9 @@ class LaminUriParserTest extends Specification {
         'lamin://o/i?space='                                  | 'empty uid'            | "'space' cannot be empty"
         'lamin://o/i?prefix=.lamindb/x'                       | 'reserved prefix'      | ".lamindb"
         'lamin://o/i?prefix=a/../b'                           | 'parent segment'       | "'..'"
+        'lamin://o/i/artifact/uid123/../x'                    | 'parent sub-path'      | "Subpath cannot contain"
+        'lamin://o/i/artifact/uid123/..%2F..%2Fx'             | 'encoded slash'        | "Subpath cannot contain"
+        'lamin://o/i/artifact/uid123/..%5Cx'                  | 'encoded backslash'    | "Subpath cannot contain"
         'lamin://o/i/artifact/uid123?prefix=results'          | 'query on artifact'    | "Query parameters are not supported"
         'lamin://o/i/results'                                 | 'stray path segment'   | "Invalid URI format"
     }

@@ -229,7 +229,15 @@ class LaminUriParser {
 
         String subPath = null
         if (parts.length > 4) {
-            subPath = parts[4..-1].collect { String s -> decode(s) }.join(SEP)
+            List<String> segments = parts[4..-1].collect { String s -> decode(s) }
+            // the subpath is resolved onto the artifact path, so it must not leave it;
+            // checked after decoding, so %2F cannot smuggle '../' into one segment
+            if (segments.any { String s -> s in ['.', '..'] || s.contains(SEP) || s.contains('\\') }) {
+                throw new IllegalArgumentException(
+                    "Subpath cannot contain '.', '..' or encoded separators in URI: ${original}"
+                )
+            }
+            subPath = segments.join(SEP)
         }
 
         log.trace "Parsed URI: owner=${owner}, instance=${instance}, resourceType=${resourceType}, resourceId=${resourceId}, subPath=${subPath}"
