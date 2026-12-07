@@ -170,25 +170,46 @@ class LaminS3FileSystemProvider extends FileSystemProvider implements FileSystem
 
     @Override
     FileSystem getFileSystem(URI uri) {
-        String bucket = uri.host
-        // The cache is keyed by storageRoot; scan for a matching bucket
-        LaminS3FileSystem fs = (LaminS3FileSystem) fileSystems.values().find { it.bucketName == bucket }
+        LaminS3FileSystem fs = fileSystemFor(uri)
         if (fs == null) {
-            throw new FileSystemNotFoundException("No lamin-s3 file system for bucket: ${bucket}")
+            throw new FileSystemNotFoundException("No lamin-s3 file system for bucket: ${uri.host}")
         }
         return fs
     }
 
     @Override
     Path getPath(URI uri) {
-        String bucket = uri.host
-        // The cache is keyed by storageRoot; scan for a matching bucket
-        LaminS3FileSystem fs = (LaminS3FileSystem) fileSystems.values().find { it.bucketName == bucket }
+        LaminS3FileSystem fs = fileSystemFor(uri)
         if (fs == null) {
-            throw new FileSystemNotFoundException("No lamin-s3 file system for bucket '${bucket}'. Call newFileSystem() or getOrCreateFileSystem() first.")
+            throw new FileSystemNotFoundException("No lamin-s3 file system for bucket '${uri.host}'. Call newFileSystem() or getOrCreateFileSystem() first.")
         }
         String key = uri.path?.replaceFirst('^/', '') ?: ''
         return new LaminS3Path(fs, key)
+    }
+
+    /**
+     * The cached file system for a URI. Storage roots can share a bucket with different
+     * credentials, so the longest root that covers the key wins; a key outside every root
+     * falls back to any file system of the bucket.
+     */
+    private LaminS3FileSystem fileSystemFor(URI uri) {
+        String key = uri.path?.replaceFirst('^/', '') ?: ''
+        LaminS3FileSystem best = null
+        int bestLength = -1
+        synchronized (fileSystems) {
+            for (LaminS3FileSystem fs : fileSystems.values()) {
+                if (fs.bucketName != uri.host) {
+                    continue
+                }
+                String prefix = new URI(fs.storageRoot).path?.replaceAll('^/+|/+$', '') ?: ''
+                int length = !prefix || key == prefix || key.startsWith(prefix + '/') ? prefix.length() : -1
+                if (best == null || length > bestLength) {
+                    best = fs
+                    bestLength = length
+                }
+            }
+        }
+        return best
     }
 
     // ==================== File Operations ====================

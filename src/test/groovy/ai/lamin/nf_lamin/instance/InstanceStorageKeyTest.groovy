@@ -15,6 +15,7 @@
  */
 package ai.lamin.nf_lamin.instance
 
+import ai.lamin.lamin_api_client.ApiException
 import ai.lamin.nf_lamin.hub.InstanceSettings
 import ai.lamin.nf_lamin.hub.LaminHub
 import spock.lang.Specification
@@ -58,6 +59,22 @@ class InstanceStorageKeyTest extends Specification {
         ''      | true      | ".lamindb/${UID.substring(0, 16)}"
         '.zarr' | false     | ".lamindb/${UID}.zarr"
         '.zarr' | true      | ".lamindb/${UID.substring(0, 16)}.zarr"
+    }
+
+    @Unroll
+    def "a storage key '#key' that would leave the storage root is rejected"() {
+        given:
+        def instance = instanceReturning([uid: UID, storage_id: 1, _real_key: key])
+
+        when:
+        instance.getArtifactStorageInfo(UID)
+
+        then:
+        def e = thrown(ApiException)
+        e.message.contains('unsafe storage key')
+
+        where:
+        key << ['../../etc/passwd', 'data/../../x', '/etc/shadow', './x']
     }
 
     def "a virtual key without a suffix field is rejected"() {

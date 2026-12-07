@@ -17,6 +17,7 @@
 package ai.lamin.nf_lamin.nio
 
 import spock.lang.Specification
+import spock.lang.Unroll
 
 import java.nio.file.FileSystemNotFoundException
 import java.nio.file.Files
@@ -226,6 +227,26 @@ class LaminS3FileSystemProviderTest extends Specification {
         path instanceof LaminS3Path
         (path as LaminS3Path).bucket == 'my-bucket'
         (path as LaminS3Path).key == 'some/object.txt'
+    }
+
+    @Unroll
+    def "getPath and getFileSystem bind '#key' to #expected when storage roots share a bucket"() {
+        given:
+        provider.getOrCreateFileSystem('s3://lamin-us-east-1/prefixA', creds('A'))
+        provider.getOrCreateFileSystem('s3://lamin-us-east-1/prefixB', creds('B', 'write'))
+        provider.getOrCreateFileSystem('s3://lamin-us-east-1/prefixB/nested', creds('C'))
+        URI uri = new URI("lamin-s3://lamin-us-east-1/${key}")
+
+        expect:
+        ((provider.getPath(uri) as LaminS3Path).fileSystem as LaminS3FileSystem).storageRoot == expected
+        (provider.getFileSystem(uri) as LaminS3FileSystem).storageRoot == expected
+
+        where:
+        key                         | expected
+        'prefixA/data.csv'          | 's3://lamin-us-east-1/prefixA'
+        'prefixB/outputs/results'   | 's3://lamin-us-east-1/prefixB'
+        'prefixB/nested/x'          | 's3://lamin-us-east-1/prefixB/nested'
+        'prefixBB/x'                | 's3://lamin-us-east-1/prefixA'
     }
 
     def "getPath(URI) throws FileSystemNotFoundException for unknown bucket"() {
