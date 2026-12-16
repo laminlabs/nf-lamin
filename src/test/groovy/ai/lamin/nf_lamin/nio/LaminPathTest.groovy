@@ -420,6 +420,18 @@ class LaminPathTest extends Specification {
         e.message.contains('Not an artifact URI')
     }
 
+    def "resolve(String) should refuse a path that leaves the artifact"() {
+        given:
+        def path = createPath('lamin://laminlabs/lamindata/artifact/uid123')
+
+        when:
+        path.resolve('../../x')
+
+        then:
+        def e = thrown(IllegalArgumentException)
+        e.message.contains('Subpath cannot contain')
+    }
+
     // ==================== resolveSibling Tests ====================
 
     def "resolveSibling(Path) should return parent for null"() {
@@ -507,6 +519,18 @@ class LaminPathTest extends Specification {
 
         then:
         result.toUriString() == 'lamin://laminlabs/lamindata/artifact/uid123/newfile.txt'
+    }
+
+    def "resolveSibling(String) should refuse a path that leaves the artifact"() {
+        given:
+        def path = createPath('lamin://laminlabs/lamindata/artifact/uid123/subdir/file.txt')
+
+        when:
+        path.resolveSibling('../../x')
+
+        then:
+        def e = thrown(IllegalArgumentException)
+        e.message.contains('Subpath cannot contain')
     }
 
     // ==================== relativize Tests ====================

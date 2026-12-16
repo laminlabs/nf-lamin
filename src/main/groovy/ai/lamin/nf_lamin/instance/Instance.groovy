@@ -1054,6 +1054,10 @@ class Instance {
 
         // get artifact key
         String artifactKey = autoStorageKeyFromArtifact(artifact)
+        // the key comes from the instance and is resolved onto the storage root, so it must stay inside it
+        if (artifactKey.startsWith('/') || artifactKey.split('/').any { String s -> s in ['.', '..'] }) {
+            throw new ApiException("Artifact ${artifact.uid} has an unsafe storage key: '${artifactKey}'")
+        }
 
         return [
             storageRoot: storageRoot,
