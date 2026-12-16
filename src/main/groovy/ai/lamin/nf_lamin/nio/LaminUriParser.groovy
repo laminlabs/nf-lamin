@@ -229,15 +229,9 @@ class LaminUriParser {
 
         String subPath = null
         if (parts.length > 4) {
-            List<String> segments = parts[4..-1].collect { String s -> decode(s) }
-            // the subpath is resolved onto the artifact path, so it must not leave it;
-            // checked after decoding, so %2F cannot smuggle '../' into one segment
-            if (segments.any { String s -> s in ['.', '..'] || s.contains(SEP) || s.contains('\\') }) {
-                throw new IllegalArgumentException(
-                    "Subpath cannot contain '.', '..' or encoded separators in URI: ${original}"
-                )
-            }
-            subPath = segments.join(SEP)
+            // decoded before the check, so '..%2F' is caught too
+            String decoded = parts[4..-1].collect { String s -> decode(s) }.join(SEP)
+            subPath = normaliseSubPath(decoded, original)
         }
 
         log.trace "Parsed URI: owner=${owner}, instance=${instance}, resourceType=${resourceType}, resourceId=${resourceId}, subPath=${subPath}"
@@ -314,6 +308,21 @@ class LaminUriParser {
             )
         }
         return segments.join(SEP)
+    }
+
+    /**
+     * Strip leading, trailing and doubled slashes from an artifact sub-path, and refuse '.', '..'
+     * and '\': the sub-path is resolved onto the artifact's storage path, so it must stay inside it.
+     */
+    private static String normaliseSubPath(String raw, String original) {
+        if (raw == null) {
+            return null
+        }
+        List<String> segments = raw.split(SEP).findAll { String s -> s.length() > 0 } as List<String>
+        if (segments.any { String s -> s == '.' || s == '..' || s.contains('\\') }) {
+            throw new IllegalArgumentException("Subpath cannot contain '.', '..' or '\\' in URI: ${original}")
+        }
+        return segments ? segments.join(SEP) : null
     }
 
     private static String decode(String value) {
@@ -398,12 +407,15 @@ class LaminUriParser {
 
     /**
      * Create a new LaminUriParser with an appended sub-path
+     *
+     * @throws IllegalArgumentException if the result would contain '.', '..' or '\'
      */
     LaminUriParser withSubPath(String additionalPath) {
         if (!additionalPath?.trim()) {
             return this
         }
-        String newSubPath = hasSubPath() ? "${subPath}/${additionalPath}" : additionalPath
+        String joined = hasSubPath() ? "${subPath}/${additionalPath}" : additionalPath
+        String newSubPath = normaliseSubPath(joined, "${withoutSubPath().toUriString()}/${joined}")
         return artifact(owner, instance, resourceType, resourceId, newSubPath)
     }
 
