@@ -169,13 +169,6 @@ jobs:
           fetch-depth: 1
           submodules: true
 
-      - uses: actions/checkout@v6
-        with:
-          repository: laminlabs/lndocs
-          ssh-key: ${{ secrets.READ_LNDOCS }}
-          path: lndocs
-          ref: main
-
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
@@ -191,15 +184,10 @@ jobs:
           path: ~/.cache/uv
           key: build-uv-${{ hashFiles('pyproject.toml') }}
 
-      - run: pip install "laminci@git+https://github.com/laminlabs/laminci"
+      - run: pip install uv
+      - run: uv pip install --system "laminci@git+https://github.com/laminlabs/laminci"
 
       - run: sudo apt-get -y install graphviz
-
-      - uses: aws-actions/configure-aws-credentials@v6
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
 
       - name: Setup Java 25
         uses: actions/setup-java@v5
@@ -237,29 +225,19 @@ jobs:
           fetch-depth: 1
           submodules: true
 
-      - uses: actions/checkout@v6
-        with:
-          repository: laminlabs/lndocs
-          ssh-key: ${{ secrets.READ_LNDOCS }}
-          path: lndocs
-          ref: main
-
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
 
-      - run: pip install "laminci@git+https://github.com/laminlabs/laminci"
+      - run: pip install uv
+      - run: uv pip install --system "laminci[save-docs]@git+https://github.com/laminlabs/laminci" git+https://github.com/laminlabs/lndocs
       - run: sudo apt-get -y install graphviz
-
-      - uses: aws-actions/configure-aws-credentials@v6
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
 
       - uses: actions/download-artifact@v7
 
       - run: nox -s docs
+        env:
+          LAMIN_API_KEY: ${{ secrets.LAMIN_API_KEY_LAMINDB_DEV_BOT }}
 
       - uses: nwtgck/actions-netlify@v3
         with:

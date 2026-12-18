@@ -5,7 +5,7 @@ from pathlib import Path
 
 import nox
 from laminci import convert_executable_md_files, upload_docs_artifact
-from laminci.nox import build_docs, login_testuser1, run, run_pre_commit
+from laminci.nox import build_docs, run, run_pre_commit
 
 IS_CI = "CI" in os.environ
 
@@ -55,7 +55,6 @@ def build(session, group):
     )
     session.run(*"pip install -e .[dev]".split())
     convert_executable_md_files("./docs")
-    login_testuser1(session)
     run(session, f"pytest -s ./tests/test_notebooks.py::test_{group}")
 
     # move artifacts into right place
